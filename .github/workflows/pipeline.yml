@@ -27,6 +27,9 @@ jobs:
       - name: Install Dependencies
         run: pip install -r app/requirements.txt
 
+      - name: Upgrade pip
+        run: pip install --upgrade pip
+
       - name: Dependency Scan (pip-audit)
         run: |
           pip install pip-audit
