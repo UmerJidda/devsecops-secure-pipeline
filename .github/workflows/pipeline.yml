@@ -1,0 +1,54 @@
+name: DevSecOps Pipeline
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  security-checks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.10'
+
+      - name: Install Semgrep
+        run: pip install semgrep
+
+      - name: Run SAST Scan (Semgrep)
+        run: semgrep scan --config=auto
+
+      - name: Install Dependencies
+        run: pip install -r app/requirements.txt
+
+      - name: Dependency Scan (pip-audit)
+        run: |
+          pip install pip-audit
+          pip-audit
+      
+      - name: Build Docker Image
+        run: docker build -t devsecops-app .
+
+      - name: Install Trivy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget apt-transport-https gnupg lsb-release
+          wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | sudo apt-key add -
+          echo "deb https://aquasecurity.github.io/trivy-repo/deb $(lsb_release -sc) main" | sudo tee -a /etc/apt/sources.list.d/trivy.list
+          sudo apt-get update
+          sudo apt-get install -y trivy
+
+      - name: Scan Docker Image (Trivy)
+        run: trivy image devsecops-app
+              
+      - name: Install Checkov
+        run: pip install checkov
+
+      - name: Scan Terraform (Checkov)
+        run: checkov -d terraform/ --soft-fail
